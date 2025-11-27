@@ -1,0 +1,201 @@
+@page "/customers"
+@using InsurancePortal.Web.Models
+@using InsurancePortal.Web.Services
+@inject IApiService ApiService
+
+<PageTitle>Customers</PageTitle>
+
+<h1 class="mb-4">Customer Management</h1>
+
+<div class="mb-3">
+    <button class="btn btn-primary" @onclick="ShowAddCustomerForm">
+        <i class="oi oi-plus"></i> Add New Customer
+    </button>
+</div>
+
+@if (showForm)
+{
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5>@(editingCustomer?.Id > 0 ? "Edit Customer" : "Add New Customer")</h5>
+        </div>
+        <div class="card-body">
+            <EditForm Model="editingCustomer" OnValidSubmit="SaveCustomer">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">First Name</label>
+                        <InputText class="form-control" @bind-Value="editingCustomer!.FirstName" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Last Name</label>
+                        <InputText class="form-control" @bind-Value="editingCustomer!.LastName" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Email</label>
+                        <InputText class="form-control" @bind-Value="editingCustomer!.Email" type="email" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Phone Number</label>
+                        <InputText class="form-control" @bind-Value="editingCustomer!.PhoneNumber" />
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Address</label>
+                    <InputText class="form-control" @bind-Value="editingCustomer!.Address" />
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-success">Save</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Cancel</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (isLoading)
+{
+    <div class="text-center">
+        <div class="spinner-border" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Address</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var customer in customers)
+                    {
+                        <tr>
+                            <td>@customer.Id</td>
+                            <td>@customer.FirstName @customer.LastName</td>
+                            <td>@customer.Email</td>
+                            <td>@customer.PhoneNumber</td>
+                            <td>@customer.Address</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning" @onclick="() => EditCustomer(customer)">
+                                    <i class="oi oi-pencil"></i> Edit
+                                </button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => DeleteCustomer(customer.Id)">
+                                    <i class="oi oi-trash"></i> Delete
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Customer> customers = new();
+    private Customer? editingCustomer;
+    private bool isLoading = true;
+    private bool showForm = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCustomers();
+    }
+
+    private async Task LoadCustomers()
+    {
+        isLoading = true;
+        try
+        {
+            customers = await ApiService.GetCustomersAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading customers: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ShowAddCustomerForm()
+    {
+        editingCustomer = new Customer();
+        showForm = true;
+    }
+
+    private void EditCustomer(Customer customer)
+    {
+        editingCustomer = new Customer
+        {
+            Id = customer.Id,
+            FirstName = customer.FirstName,
+            LastName = customer.LastName,
+            Email = customer.Email,
+            PhoneNumber = customer.PhoneNumber,
+            Address = customer.Address
+        };
+        showForm = true;
+    }
+
+    private void CancelEdit()
+    {
+        editingCustomer = null;
+        showForm = false;
+    }
+
+    private async Task SaveCustomer()
+    {
+        try
+        {
+            if (editingCustomer!.Id > 0)
+            {
+                await ApiService.UpdateCustomerAsync(editingCustomer.Id, editingCustomer);
+            }
+            else
+            {
+                await ApiService.CreateCustomerAsync(editingCustomer);
+            }
+            await LoadCustomers();
+            CancelEdit();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error saving customer: {ex.Message}");
+        }
+    }
+
+    private async Task DeleteCustomer(int id)
+    {
+        if (confirm("Are you sure you want to delete this customer?"))
+        {
+            try
+            {
+                await ApiService.DeleteCustomerAsync(id);
+                await LoadCustomers();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error deleting customer: {ex.Message}");
+            }
+        }
+    }
+
+    private bool confirm(string message)
+    {
+        // In a real application, use a proper confirmation dialog
+        return true;
+    }
+}

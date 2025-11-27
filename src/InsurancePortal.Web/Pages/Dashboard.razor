@@ -1,0 +1,145 @@
+@page "/dashboard"
+@using InsurancePortal.Web.Models
+@using InsurancePortal.Web.Services
+@inject IApiService ApiService
+
+<PageTitle>Dashboard</PageTitle>
+
+<h1 class="mb-4">Insurance Customer Dashboard</h1>
+
+@if (isLoading)
+{
+    <div class="text-center">
+        <div class="spinner-border" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-4 mb-3">
+            <div class="card text-white bg-primary">
+                <div class="card-body">
+                    <h5 class="card-title">Total Customers</h5>
+                    <p class="card-text display-4">@customers.Count</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card text-white bg-success">
+                <div class="card-body">
+                    <h5 class="card-title">Active Policies</h5>
+                    <p class="card-text display-4">@policies.Count</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card text-white bg-warning">
+                <div class="card-body">
+                    <h5 class="card-title">Total Claims</h5>
+                    <p class="card-text display-4">@claims.Count</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Recent Customers</h5>
+                </div>
+                <div class="card-body">
+                    @if (customers.Any())
+                    {
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Phone</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var customer in customers.Take(5))
+                                {
+                                    <tr>
+                                        <td>@customer.FirstName @customer.LastName</td>
+                                        <td>@customer.Email</td>
+                                        <td>@customer.PhoneNumber</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                    else
+                    {
+                        <p>No customers found.</p>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Recent Claims</h5>
+                </div>
+                <div class="card-body">
+                    @if (claims.Any())
+                    {
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Claim #</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var claim in claims.Take(5))
+                                {
+                                    <tr>
+                                        <td>@claim.ClaimNumber</td>
+                                        <td>$@claim.Amount.ToString("N2")</td>
+                                        <td><span class="badge bg-info">@claim.Status</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                    else
+                    {
+                        <p>No claims found.</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Customer> customers = new();
+    private List<Policy> policies = new();
+    private List<Claim> claims = new();
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            customers = await ApiService.GetCustomersAsync();
+            policies = await ApiService.GetPoliciesAsync();
+            claims = await ApiService.GetClaimsAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading dashboard data: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

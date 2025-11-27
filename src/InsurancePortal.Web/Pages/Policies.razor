@@ -1,0 +1,213 @@
+@page "/policies"
+@using InsurancePortal.Web.Models
+@using InsurancePortal.Web.Services
+@inject IApiService ApiService
+
+<PageTitle>Policies</PageTitle>
+
+<h1 class="mb-4">Policy Management</h1>
+
+<div class="mb-3">
+    <button class="btn btn-primary" @onclick="ShowAddPolicyForm">
+        <i class="oi oi-plus"></i> Add New Policy
+    </button>
+</div>
+
+@if (showForm)
+{
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5>@(editingPolicy?.Id > 0 ? "Edit Policy" : "Add New Policy")</h5>
+        </div>
+        <div class="card-body">
+            <EditForm Model="editingPolicy" OnValidSubmit="SavePolicy">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Policy Number</label>
+                        <InputText class="form-control" @bind-Value="editingPolicy!.PolicyNumber" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Customer ID</label>
+                        <InputNumber class="form-control" @bind-Value="editingPolicy!.CustomerId" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Type</label>
+                        <InputSelect class="form-control" @bind-Value="editingPolicy!.Type">
+                            <option value="">Select Type</option>
+                            <option value="Auto">Auto</option>
+                            <option value="Home">Home</option>
+                            <option value="Health">Health</option>
+                            <option value="Life">Life</option>
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Amount</label>
+                        <InputNumber class="form-control" @bind-Value="editingPolicy!.Amount" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Start Date</label>
+                        <InputDate class="form-control" @bind-Value="editingPolicy!.StartDate" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">End Date</label>
+                        <InputDate class="form-control" @bind-Value="editingPolicy!.EndDate" />
+                    </div>
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-success">Save</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Cancel</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (isLoading)
+{
+    <div class="text-center">
+        <div class="spinner-border" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Policy Number</th>
+                        <th>Customer ID</th>
+                        <th>Type</th>
+                        <th>Amount</th>
+                        <th>Start Date</th>
+                        <th>End Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var policy in policies)
+                    {
+                        <tr>
+                            <td>@policy.Id</td>
+                            <td>@policy.PolicyNumber</td>
+                            <td>@policy.CustomerId</td>
+                            <td><span class="badge bg-info">@policy.Type</span></td>
+                            <td>$@policy.Amount.ToString("N2")</td>
+                            <td>@policy.StartDate.ToShortDateString()</td>
+                            <td>@policy.EndDate.ToShortDateString()</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning" @onclick="() => EditPolicy(policy)">
+                                    <i class="oi oi-pencil"></i> Edit
+                                </button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => DeletePolicy(policy.Id)">
+                                    <i class="oi oi-trash"></i> Delete
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Policy> policies = new();
+    private Policy? editingPolicy;
+    private bool isLoading = true;
+    private bool showForm = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPolicies();
+    }
+
+    private async Task LoadPolicies()
+    {
+        isLoading = true;
+        try
+        {
+            policies = await ApiService.GetPoliciesAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading policies: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ShowAddPolicyForm()
+    {
+        editingPolicy = new Policy
+        {
+            StartDate = DateTime.Now,
+            EndDate = DateTime.Now.AddYears(1)
+        };
+        showForm = true;
+    }
+
+    private void EditPolicy(Policy policy)
+    {
+        editingPolicy = new Policy
+        {
+            Id = policy.Id,
+            PolicyNumber = policy.PolicyNumber,
+            CustomerId = policy.CustomerId,
+            Type = policy.Type,
+            Amount = policy.Amount,
+            StartDate = policy.StartDate,
+            EndDate = policy.EndDate
+        };
+        showForm = true;
+    }
+
+    private void CancelEdit()
+    {
+        editingPolicy = null;
+        showForm = false;
+    }
+
+    private async Task SavePolicy()
+    {
+        try
+        {
+            if (editingPolicy!.Id > 0)
+            {
+                await ApiService.UpdatePolicyAsync(editingPolicy.Id, editingPolicy);
+            }
+            else
+            {
+                await ApiService.CreatePolicyAsync(editingPolicy);
+            }
+            await LoadPolicies();
+            CancelEdit();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error saving policy: {ex.Message}");
+        }
+    }
+
+    private async Task DeletePolicy(int id)
+    {
+        try
+        {
+            await ApiService.DeletePolicyAsync(id);
+            await LoadPolicies();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error deleting policy: {ex.Message}");
+        }
+    }
+}
